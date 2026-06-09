@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SentinelAmazon — Dashboard Preditivo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+  :root {
+    --verde-esc:  #0A2E1A;
+    --verde-med:  #1A5C32;
+    --verde-claro:#2ECC71;
+    --neon:       #39FF14;
+    --amarelo:    #F0C040;
+    --vermelho:   #E74C3C;
+    --azul:       #1A8FBE;
+    --cinza-esc:  #1E3A25;
+    --cinza-med:  #2A4A30;
+    --cinza-clr:  #B0C4B1;
+    --branco:     #FFFFFF;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--verde-esc);
+    color: var(--branco);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: linear-gradient(135deg, var(--verde-med) 0%, #0f3d1e 100%);
+    border-bottom: 2px solid var(--neon);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(4px);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: var(--neon);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .logo-text h1 { font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+  .logo-text p  { font-size: 10px; color: var(--cinza-clr); }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .status-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(46, 204, 113, 0.15);
+    border: 1px solid var(--verde-claro);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 11px;
+  }
+  .pulse { width: 8px; height: 8px; background: var(--neon); border-radius: 50%;
+           animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.3)} }
+
+  .last-update { font-size: 10px; color: var(--cinza-clr); font-family: 'JetBrains Mono', monospace; }
+
+  /* ── TABS ── */
+  nav.tabs {
+    background: var(--cinza-esc);
+    border-bottom: 1px solid var(--verde-med);
+    display: flex;
+    padding: 0 24px;
+    gap: 4px;
+  }
+  .tab {
+    padding: 10px 20px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: var(--cinza-clr);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    border-bottom: 2px solid transparent;
+    transition: all .2s;
+  }
+  .tab:hover { color: var(--branco); }
+  .tab.active { color: var(--neon); border-bottom-color: var(--neon); }
+
+  /* ── MAIN LAYOUT ── */
+  main { padding: 20px 24px; }
+
+  /* ── KPI ROW ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .kpi-card {
+    background: var(--cinza-esc);
+    border: 1px solid var(--verde-med);
+    border-radius: 10px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+    transition: transform .2s, border-color .2s;
+  }
+  .kpi-card:hover { transform: translateY(-2px); border-color: var(--verde-claro); }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--accent, var(--verde-claro));
+  }
+  .kpi-label { font-size: 10px; color: var(--cinza-clr); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 6px; }
+  .kpi-value { font-size: 28px; font-weight: 700; color: var(--accent, var(--verde-claro)); font-family: 'JetBrains Mono', monospace; }
+  .kpi-sub   { font-size: 10px; color: var(--cinza-clr); margin-top: 4px; }
+  .kpi-trend { position: absolute; top: 16px; right: 16px; font-size: 18px; }
+
+  /* ── GRID PRINCIPAL ── */
+  .grid-main {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .panel {
+    background: var(--cinza-esc);
+    border: 1px solid var(--verde-med);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .panel-header {
+    background: var(--cinza-med);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--verde-med);
+  }
+  .panel-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: var(--neon); }
+  .panel-body  { padding: 16px; }
+
+  /* ── MAPA DE CALOR ── */
+  #heatmap-container {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16/9;
+    max-height: 380px;
+    background: #071a0e;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+  #heatmap-canvas { width: 100%; height: 100%; display: block; }
+  .map-overlay {
+    position: absolute;
+    bottom: 12px; left: 12px;
+    background: rgba(10,46,26,.85);
+    backdrop-filter: blur(4px);
+    border: 1px solid var(--verde-med);
+    border-radius: 6px;
+    padding: 8px 12px;
+  }
+  .legend-title { font-size: 9px; color: var(--cinza-clr); margin-bottom: 6px; text-transform: uppercase; }
+  .legend-items { display: flex; gap: 8px; align-items: center; }
+  .legend-item  { display: flex; align-items: center; gap: 4px; font-size: 9px; }
+  .legend-dot   { width: 10px; height: 10px; border-radius: 2px; }
+
+  .map-tooltip {
+    position: absolute;
+    display: none;
+    background: rgba(0,0,0,.85);
+    border: 1px solid var(--verde-claro);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 11px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* ── RANKING ── */
+  .ranking-list { display: flex; flex-direction: column; gap: 8px; }
+  .ranking-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--verde-esc);
+    border-radius: 6px;
+    border: 1px solid transparent;
+    transition: border-color .2s;
+    cursor: pointer;
+  }
+  .ranking-item:hover { border-color: var(--verde-claro); }
+  .ranking-num { font-size: 10px; color: var(--cinza-clr); font-family: 'JetBrains Mono', monospace; width: 16px; }
+  .ranking-info { flex: 1; }
+  .ranking-name { font-size: 12px; font-weight: 600; }
+  .ranking-sub  { font-size: 10px; color: var(--cinza-clr); }
+  .ranking-bar-wrap { width: 80px; }
+  .ranking-bar-bg  { background: var(--verde-esc); border-radius: 4px; height: 6px; overflow: hidden; }
+  .ranking-bar-fill { height: 100%; border-radius: 4px; transition: width .6s ease; }
+  .ranking-pct { font-size: 11px; font-weight: 700; width: 36px; text-align: right; font-family: 'JetBrains Mono', monospace; }
+
+  /* ── CHARTS ROW ── */
+  .grid-charts {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .chart-wrap {
+    position: relative;
+    height: 200px;
+  }
+
+  /* ── ALERTS TABLE ── */
+  .alerts-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .alerts-table th { padding: 8px 12px; text-align: left; color: var(--cinza-clr); font-weight: 500;
+                     font-size: 10px; text-transform: uppercase; letter-spacing: .5px;
+                     border-bottom: 1px solid var(--verde-med); }
+  .alerts-table td { padding: 10px 12px; border-bottom: 1px solid rgba(30,58,37,.5); }
+  .alerts-table tr:hover td { background: rgba(46,204,113,.04); }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .badge-critical { background: rgba(231,76,60,.2); color: #E74C3C; border: 1px solid #E74C3C; }
+  .badge-high     { background: rgba(240,192,64,.2); color: #F0C040; border: 1px solid #F0C040; }
+  .badge-medium   { background: rgba(26,143,190,.2); color: #1A8FBE; border: 1px solid #1A8FBE; }
+  .badge-active   { background: rgba(57,255,20,.15); color: var(--neon); }
+  .badge-emitted  { background: rgba(46,204,113,.15); color: var(--verde-claro); }
+
+  /* ── SECTION PANELS ── */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── FILTER BAR ── */
+  .filter-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .filter-label { font-size: 11px; color: var(--cinza-clr); }
+  .filter-select {
+    background: var(--cinza-esc);
+    border: 1px solid var(--verde-med);
+    color: var(--branco);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .filter-select:focus { outline: none; border-color: var(--neon); }
+
+  /* ── ABOUT SECTION ── */
+  .about-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .about-card {
+    background: var(--cinza-esc);
+    border: 1px solid var(--verde-med);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .about-card h3 { color: var(--neon); font-size: 13px; margin-bottom: 10px; }
+  .about-card p, .about-card li { font-size: 12px; color: var(--cinza-clr); line-height: 1.6; }
+  .about-card ul { padding-left: 16px; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--verde-esc); }
+  ::-webkit-scrollbar-thumb { background: var(--verde-med); border-radius: 3px; }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center;
+    padding: 12px;
+    font-size: 10px;
+    color: var(--cinza-clr);
+    border-top: 1px solid var(--verde-med);
+    margin-top: 8px;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .grid-main { grid-template-columns: 1fr; }
+    .grid-charts { grid-template-columns: 1fr; }
+    .about-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🌿</div>
+    <div class="logo-text">
+      <h1>SENTINELAMAZON</h1>
+      <p>Sistema Preditivo de Desmatamento Ilegal · FIAP Global Solution 2026</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-badge">
+      <div class="pulse"></div>
+      <span>Monitoramento Ativo</span>
+    </div>
+    <div class="last-update">Atualizado: <span id="clock">--:--:--</span></div>
+  </div>
+</header>
+
+<!-- TABS -->
+<nav class="tabs">
+  <button class="tab active" onclick="switchTab('dashboard', this)">📊 Dashboard</button>
+  <button class="tab" onclick="switchTab('alertas', this)">🚨 Alertas</button>
+  <button class="tab" onclick="switchTab('historico', this)">📈 Histórico</button>
+  <button class="tab" onclick="switchTab('sobre', this)">ℹ️ Sobre</button>
+</nav>
+
+<main>
+
+<!-- ═══════════ DASHBOARD ═══════════ -->
+<section id="dashboard" class="section active">
+
+  <!-- KPIs -->
+  <div class="kpi-row">
+    <div class="kpi-card" style="--accent: #E74C3C">
+      <div class="kpi-label">Alertas Ativos</div>
+      <div class="kpi-value" id="kpi-alertas">3.247</div>
+      <div class="kpi-sub">↑ 124 vs semana anterior</div>
+      <div class="kpi-trend">🚨</div>
+    </div>
+    <div class="kpi-card" style="--accent: #F0C040">
+      <div class="kpi-label">Área em Risco / Semana</div>
+      <div class="kpi-value" id="kpi-area">847 km²</div>
+      <div class="kpi-sub">Previsão próximas 2 semanas</div>
+      <div class="kpi-trend">🗺️</div>
+    </div>
+    <div class="kpi-card" style="--accent: #2ECC71">
+      <div class="kpi-label">Acurácia do Modelo</div>
+      <div class="kpi-value" id="kpi-acuracia">89%</div>
+      <div class="kpi-sub">Random Forest + LSTM</div>
+      <div class="kpi-trend">🤖</div>
+    </div>
+    <div class="kpi-card" style="--accent: #39FF14">
+      <div class="kpi-label">Antecedência Média</div>
+      <div class="kpi-value" id="kpi-antec">15 dias</div>
+      <div class="kpi-sub">Máx. 30 dias de antecipação</div>
+      <div class="kpi-trend">⏱️</div>
+    </div>
+  </div>
+
+  <!-- MAPA + RANKING -->
+  <div class="grid-main">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">🗺️ Mapa de Risco — Amazônia Legal</span>
+        <span style="font-size:10px;color:var(--cinza-clr)">Resolução: 1 km² por célula</span>
+      </div>
+      <div class="panel-body" style="padding:12px">
+        <div id="heatmap-container">
+          <canvas id="heatmap-canvas"></canvas>
+          <div class="map-overlay">
+            <div class="legend-title">Nível de Risco</div>
+            <div class="legend-items">
+              <div class="legend-item"><div class="legend-dot" style="background:#0A3020"></div>Muito Baixo</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#1A6B3A"></div>Baixo</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#2ECC71"></div>Moderado</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#F0C040"></div>Alto</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#E74C3C"></div>Crítico</div>
+            </div>
+          </div>
+          <div class="map-tooltip" id="map-tooltip"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">🔴 Top Áreas Críticas</span>
+        <span style="font-size:10px;color:var(--cinza-clr)">Probabilidade</span>
+      </div>
+      <div class="panel-body">
+        <div class="ranking-list" id="ranking-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="grid-charts">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">📈 Desmatamento Histórico 2018–2024</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap"><canvas id="chart-historico"></canvas></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">🎯 Risco por Bioma</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap"><canvas id="chart-bioma"></canvas></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">⏱️ Alertas por Mês (2024)</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap"><canvas id="chart-alertas-mes"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<!-- ═══════════ ALERTAS ═══════════ -->
+<section id="alertas" class="section">
+  <div class="filter-bar">
+    <span class="filter-label">Filtrar por:</span>
+    <select class="filter-select" onchange="filterAlertas(this.value)">
+      <option value="all">Todos os estados</option>
+      <option value="PA">Pará</option>
+      <option value="MT">Mato Grosso</option>
+      <option value="AM">Amazonas</option>
+      <option value="RO">Rondônia</option>
+      <option value="RR">Roraima</option>
+    </select>
+    <select class="filter-select">
+      <option>Todos os níveis</option>
+      <option>Crítico</option>
+      <option>Alto</option>
+      <option>Médio</option>
+    </select>
+    <span style="margin-left:auto;font-size:11px;color:var(--cinza-clr)" id="alerts-count">Exibindo 12 alertas</span>
+  </div>
+  <div class="panel">
+    <div class="panel-body" style="padding:0">
+      <table class="alerts-table" id="alerts-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Região</th>
+            <th>Estado</th>
+            <th>Área Risco</th>
+            <th>Probabilidade</th>
+            <th>Antecedência</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="alerts-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════ HISTÓRICO ═══════════ -->
+<section id="historico" class="section">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">📊 Desmatamento Anual por Estado (km²)</span></div>
+      <div class="panel-body"><div class="chart-wrap" style="height:280px"><canvas id="chart-estados"></canvas></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">🔮 Previsão vs Realizado (km²)</span></div>
+      <div class="panel-body"><div class="chart-wrap" style="height:280px"><canvas id="chart-previsao"></canvas></div></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-header"><span class="panel-title">📉 Evolução da Acurácia do Modelo</span></div>
+    <div class="panel-body"><div class="chart-wrap" style="height:160px"><canvas id="chart-acuracia-hist"></canvas></div></div>
+  </div>
+</section>
+
+<!-- ═══════════ SOBRE ═══════════ -->
+<section id="sobre" class="section">
+  <div class="about-grid">
+    <div class="about-card">
+      <h3>🌿 Sobre o Projeto</h3>
+      <p>O <strong style="color:var(--neon)">SentinelAmazon</strong> é uma plataforma de Inteligência Artificial que prevê onde o desmatamento ilegal ocorrerá antes de acontecer, gerando alertas antecipados com até 30 dias de antecedência para agentes do IBAMA e órgãos de fiscalização.</p>
+    </div>
+    <div class="about-card">
+      <h3>🤖 Tecnologias</h3>
+      <ul>
+        <li>Google Earth Engine (imagens satélite)</li>
+        <li>Python + Random Forest + LSTM</li>
+        <li>Apache Kafka (streaming)</li>
+        <li>Google BigQuery (Data Warehouse)</li>
+        <li>Google Cloud Platform</li>
+      </ul>
+    </div>
+    <div class="about-card">
+      <h3>📡 Fontes de Dados</h3>
+      <ul>
+        <li>INPE / PRODES / DETER</li>
+        <li>Copernicus Sentinel-2 (ESA)</li>
+        <li>USGS Landsat</li>
+        <li>BDQueimadas (INPE)</li>
+        <li>NASA EarthData / NOAA</li>
+        <li>MapBiomas</li>
+      </ul>
+    </div>
+    <div class="about-card">
+      <h3>🎯 Público-Alvo</h3>
+      <ul>
+        <li>Agentes IBAMA e fiscalização ambiental</li>
+        <li>Pesquisadores INPE e universidades</li>
+        <li>Comunidades indígenas e ribeirinhas</li>
+        <li>ONGs ambientais (WWF, ISA)</li>
+        <li>Gestores de políticas públicas</li>
+      </ul>
+    </div>
+    <div class="about-card">
+      <h3>🌐 ODS Relacionadas</h3>
+      <ul>
+        <li><strong style="color:var(--verde-claro)">ODS 13</strong> — Ação Climática</li>
+        <li><strong style="color:var(--amarelo)">ODS 15</strong> — Vida Terrestre</li>
+        <li><strong style="color:var(--azul)">ODS  9</strong> — Indústria e Inovação</li>
+        <li><strong style="color:var(--neon)">ODS 11</strong> — Cidades Sustentáveis</li>
+      </ul>
+    </div>
+    <div class="about-card">
+      <h3>👥 Equipe</h3>
+      <ul>
+        <li><strong style="color:var(--neon)">Isabella Simao Mattar 1 ★</strong> — RM562481 — 2TSCPV</li>
+        <li><strong style="color:var(--neon)">Arthur Nishiyama 2</strong> — RM566274 — 2TSCPV</li>
+        <li><strong style="color:var(--neon)">Diogo Nascimento Santana 3</strong> — RM561541 — 2TSCPV</li>
+      </ul>
+      <br>
+      <p>FIAP | Global Solution 2026<br>Tecnologia em Data Science, AI, Analytics, Cloud & Data Platforms</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  SentinelAmazon · FIAP Global Solution 2026 · Dados: INPE/PRODES · Copernicus/ESA · USGS · NASA · NOAA · MapBiomas
+</footer>
+
+<script>
+// ── CLOCK ─────────────────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('pt-BR');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── TAB SWITCHER ──────────────────────────────────────────────────
+function switchTab(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'historico') { setTimeout(initHistorico, 100); }
+}
+
+// ── MAPA DE CALOR ─────────────────────────────────────────────────
+const REGIONS = [
+  { name: 'Pará Sul', state: 'PA', risk: 94, area: '312 km²' },
+  { name: 'Mato Grosso Norte', state: 'MT', risk: 87, area: '278 km²' },
+  { name: 'Amazonas SE', state: 'AM', risk: 81, area: '195 km²' },
+  { name: 'Rondônia NE', state: 'RO', risk: 76, area: '142 km²' },
+  { name: 'Roraima Sul', state: 'RR', risk: 71, area: '118 km²' },
+  { name: 'Acre Norte', state: 'AC', risk: 65, area: '94 km²' },
+  { name: 'Maranhão Oeste', state: 'MA', risk: 58, area: '73 km²' },
+  { name: 'Tocantins Norte', state: 'TO', risk: 52, area: '61 km²' },
+];
+
+function riskColor(r) {
+  if (r >= 85) return '#E74C3C';
+  if (r >= 70) return '#F0C040';
+  if (r >= 50) return '#2ECC71';
+  if (r >= 30) return '#1A6B3A';
+  return '#0A3020';
+}
+
+function drawHeatmap() {
+  const canvas = document.getElementById('heatmap-canvas');
+  const container = document.getElementById('heatmap-container');
+  canvas.width  = container.offsetWidth;
+  canvas.height = container.offsetHeight;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  // Background
+  ctx.fillStyle = '#071a0e';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid de células simulando Amazônia
+  const cellW = 14, cellH = 14;
+  const cols = Math.floor(W / cellW);
+  const rows = Math.floor(H / cellH);
+
+  // Seed simples
+  function pseudoRand(seed) {
+    let x = Math.sin(seed) * 10000;
+    return x - Math.floor(x);
+  }
+
+  const cells = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const seed = r * 1000 + c;
+      const base = pseudoRand(seed);
+      // Hotspots artificiais
+      let risk = base * 0.4;
+      const cx = c / cols, cy = r / rows;
+      // Hotspot 1 – sul do Pará
+      const d1 = Math.sqrt((cx-0.6)**2 + (cy-0.7)**2);
+      if (d1 < 0.15) risk += (0.15 - d1) * 4;
+      // Hotspot 2 – norte do MT
+      const d2 = Math.sqrt((cx-0.45)**2 + (cy-0.55)**2);
+      if (d2 < 0.12) risk += (0.12 - d2) * 3.5;
+      // Hotspot 3 – AM SE
+      const d3 = Math.sqrt((cx-0.3)**2 + (cy-0.4)**2);
+      if (d3 < 0.1) risk += (0.1 - d3) * 2.5;
+
+      risk = Math.min(1, Math.max(0, risk));
+      cells.push({ r, c, risk });
+    }
+  }
+
+  cells.forEach(({r, c, risk}) => {
+    const color = riskColor(risk * 100);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.35 + risk * 0.65;
+    ctx.fillRect(c * cellW + 1, r * cellH + 1, cellW - 2, cellH - 2);
+  });
+  ctx.globalAlpha = 1;
+
+  // Rótulos de estados
+  const stateLabels = [
+    { label: 'PA', x: 0.6, y: 0.65 },
+    { label: 'MT', x: 0.45, y: 0.75 },
+    { label: 'AM', x: 0.28, y: 0.38 },
+    { label: 'RO', x: 0.38, y: 0.62 },
+    { label: 'RR', x: 0.25, y: 0.15 },
+    { label: 'AP', x: 0.62, y: 0.12 },
+    { label: 'AC', x: 0.15, y: 0.55 },
+    { label: 'TO', x: 0.58, y: 0.5 },
+    { label: 'MA', x: 0.7, y: 0.42 },
+  ];
+  ctx.font = 'bold 11px Space Grotesk, sans-serif';
+  ctx.textAlign = 'center';
+  stateLabels.forEach(({label, x, y}) => {
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillText(label, x * W, y * H);
+  });
+
+  return cells;
+}
+
+let mapCells = [];
+window.addEventListener('load', () => {
+  mapCells = drawHeatmap();
+  window.addEventListener('resize', () => { mapCells = drawHeatmap(); });
+});
+
+// ── RANKING ───────────────────────────────────────────────────────
+function buildRanking() {
+  const list = document.getElementById('ranking-list');
+  REGIONS.forEach((r, i) => {
+    const col = riskColor(r.risk);
+    list.innerHTML += `
+      <div class="ranking-item">
+        <div class="ranking-num">${String(i+1).padStart(2,'0')}</div>
+        <div class="ranking-info">
+          <div class="ranking-name">${r.name}</div>
+          <div class="ranking-sub">${r.state} · ${r.area}</div>
+        </div>
+        <div class="ranking-bar-wrap">
+          <div class="ranking-bar-bg">
+            <div class="ranking-bar-fill" style="width:${r.risk}%;background:${col}"></div>
+          </div>
+        </div>
+        <div class="ranking-pct" style="color:${col}">${r.risk}%</div>
+      </div>`;
+  });
+}
+buildRanking();
+
+// ── CHARTS PRINCIPAIS ─────────────────────────────────────────────
+const chartDefaults = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: { legend: { labels: { color: '#B0C4B1', font: { family: 'Space Grotesk' } } } },
+};
+
+// Histórico anual
+new Chart(document.getElementById('chart-historico'), {
+  type: 'bar',
+  data: {
+    labels: ['2018','2019','2020','2021','2022','2023','2024'],
+    datasets: [{
+      label: 'Desmatamento (km²)',
+      data: [7900, 10129, 11088, 13235, 11568, 11900, 10437],
+      backgroundColor: ctx => {
+        const v = ctx.dataset.data[ctx.dataIndex];
+        return v > 12000 ? '#E74C3C' : v > 10000 ? '#F0C040' : '#2ECC71';
+      },
+      borderRadius: 4,
+    }]
+  },
+  options: { ...chartDefaults, scales: {
+    x: { ticks: { color: '#B0C4B1' }, grid: { color: 'rgba(42,74,48,.4)' } },
+    y: { ticks: { color: '#B0C4B1' }, grid: { color: 'rgba(42,74,48,.4)' } }
+  }}
+});
+
+// Bioma donut
+new Chart(document.getElementById('chart-bioma'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Amazônia','Cerrado','Pantanal','Mata Atlântica','Caatinga'],
+    datasets: [{
+      data: [67, 18, 6, 5, 4],
+      backgroundColor: ['#E74C3C','#F0C040','#2ECC71','#1A8FBE','#9B59B6'],
+      borderWidth: 0,
+    }]
+  },
+  options: { ...chartDefaults }
+});
+
+// Alertas mensais
+new Chart(document.getElementById('chart-alertas-mes'), {
+  type: 'line',
+  data: {
+    labels: ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],
+    datasets: [{
+      label: 'Alertas 2024',
+      data: [180, 210, 290, 340, 380, 420, 510, 580, 490, 410, 320, 250],
+      borderColor: '#39FF14',
+      backgroundColor: 'rgba(57,255,20,.08)',
+      fill: true,
+      tension: 0.4,
+      pointBackgroundColor: '#39FF14',
+      pointRadius: 3,
+    }]
+  },
+  options: { ...chartDefaults, scales: {
+    x: { ticks: { color: '#B0C4B1', font:{size:10} }, grid: { color: 'rgba(42,74,48,.4)' } },
+    y: { ticks: { color: '#B0C4B1', font:{size:10} }, grid: { color: 'rgba(42,74,48,.4)' } }
+  }}
+});
+
+// ── ALERTAS TABLE ─────────────────────────────────────────────────
+const alertsData = [
+  { id:'SA-001', regiao:'Serra do Cachimbo', estado:'PA', area:'4.2 km²', prob:'94%', antec:'22 dias', status:'Ativo', level:'critical' },
+  { id:'SA-002', regiao:'Sinop Norte', estado:'MT', area:'3.8 km²', prob:'89%', antec:'18 dias', status:'Emitido', level:'critical' },
+  { id:'SA-003', regiao:'Porto Velho Sul', estado:'RO', area:'2.9 km²', prob:'83%', antec:'25 dias', status:'Ativo', level:'critical' },
+  { id:'SA-004', regiao:'Colniza', estado:'MT', area:'3.1 km²', prob:'79%', antec:'14 dias', status:'Emitido', level:'high' },
+  { id:'SA-005', regiao:'Lábrea', estado:'AM', area:'2.4 km²', prob:'76%', antec:'19 dias', status:'Ativo', level:'high' },
+  { id:'SA-006', regiao:'Jacareacanga', estado:'PA', area:'1.8 km²', prob:'71%', antec:'28 dias', status:'Ativo', level:'high' },
+  { id:'SA-007', regiao:'Boa Vista Sul', estado:'RR', area:'1.5 km²', prob:'65%', antec:'21 dias', status:'Emitido', level:'high' },
+  { id:'SA-008', regiao:'Altamira', estado:'PA', area:'2.1 km²', prob:'62%', antec:'16 dias', status:'Ativo', level:'medium' },
+  { id:'SA-009', regiao:'Novo Progresso', estado:'PA', area:'1.7 km²', prob:'58%', antec:'30 dias', status:'Ativo', level:'medium' },
+  { id:'SA-010', regiao:'Canarana', estado:'MT', area:'1.2 km²', prob:'54%', antec:'24 dias', status:'Emitido', level:'medium' },
+  { id:'SA-011', regiao:'São Félix do Xingu', estado:'PA', area:'0.9 km²', prob:'51%', antec:'27 dias', status:'Ativo', level:'medium' },
+  { id:'SA-012', regiao:'Juara', estado:'MT', area:'0.7 km²', prob:'47%', antec:'20 dias', status:'Emitido', level:'medium' },
+];
+
+function renderAlerts(data) {
+  const tbody = document.getElementById('alerts-tbody');
+  tbody.innerHTML = '';
+  data.forEach(a => {
+    const lvl = a.level === 'critical' ? 'badge-critical' : a.level === 'high' ? 'badge-high' : 'badge-medium';
+    const lvlLabel = a.level === 'critical' ? 'Crítico' : a.level === 'high' ? 'Alto' : 'Médio';
+    const statusCls = a.status === 'Ativo' ? 'badge-active' : 'badge-emitted';
+    tbody.innerHTML += `<tr>
+      <td><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--cinza-clr)">${a.id}</span></td>
+      <td style="font-weight:600">${a.regiao}</td>
+      <td>${a.estado}</td>
+      <td style="font-family:'JetBrains Mono',monospace">${a.area}</td>
+      <td><span class="badge ${lvl}">${a.prob} ${lvlLabel}</span></td>
+      <td style="font-family:'JetBrains Mono',monospace;color:var(--verde-claro)">${a.antec}</td>
+      <td><span class="badge ${statusCls}">${a.status}</span></td>
+    </tr>`;
+  });
+  document.getElementById('alerts-count').textContent = `Exibindo ${data.length} alertas`;
+}
+renderAlerts(alertsData);
+
+function filterAlertas(estado) {
+  const filtered = estado === 'all' ? alertsData : alertsData.filter(a => a.estado === estado);
+  renderAlerts(filtered);
+}
+
+// ── HISTÓRICO ─────────────────────────────────────────────────────
+let historicoInited = false;
+function initHistorico() {
+  if (historicoInited) return;
+  historicoInited = true;
+
+  new Chart(document.getElementById('chart-estados'), {
+    type: 'bar',
+    data: {
+      labels: ['PA','MT','AM','RO','RR','AC','MA','AP'],
+      datasets: [
+        { label: '2022', data: [5440, 2720, 1740, 1120, 890, 640, 520, 498], backgroundColor: 'rgba(231,76,60,.7)' },
+        { label: '2023', data: [5180, 2650, 1820, 1050, 920, 590, 480, 530], backgroundColor: 'rgba(240,192,64,.7)' },
+        { label: '2024', data: [4890, 2480, 1640, 980, 860, 540, 430, 488], backgroundColor: 'rgba(46,204,113,.7)' },
+      ]
+    },
+    options: { ...chartDefaults, scales: {
+      x: { ticks:{color:'#B0C4B1'}, grid:{color:'rgba(42,74,48,.4)'} },
+      y: { ticks:{color:'#B0C4B1'}, grid:{color:'rgba(42,74,48,.4)'} }
+    }}
+  });
+
+  new Chart(document.getElementById('chart-previsao'), {
+    type: 'line',
+    data: {
+      labels: ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],
+      datasets: [
+        { label: 'Realizado 2024 (km²)', data: [720,680,810,940,1020,1180,1380,1540,1290,1070,890,680],
+          borderColor: '#2ECC71', backgroundColor: 'transparent', tension:0.4 },
+        { label: 'Previsto 2024 (km²)', data: [700,660,840,910,1050,1150,1420,1500,1310,1040,920,640],
+          borderColor: '#39FF14', backgroundColor: 'transparent', tension:0.4, borderDash:[5,4] }
+      ]
+    },
+    options: { ...chartDefaults, scales: {
+      x: { ticks:{color:'#B0C4B1'}, grid:{color:'rgba(42,74,48,.4)'} },
+      y: { ticks:{color:'#B0C4B1'}, grid:{color:'rgba(42,74,48,.4)'} }
+    }}
+  });
+
+  new Chart(document.getElementById('chart-acuracia-hist'), {
+    type: 'line',
+    data: {
+      labels: ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],
+      datasets: [{
+        label: 'Acurácia (%)',
+        data: [72, 74, 77, 79, 81, 83, 84, 86, 87, 88, 89, 89],
+        borderColor: '#1A8FBE', backgroundColor: 'rgba(26,143,190,.1)', fill: true, tension:0.4,
+        pointBackgroundColor: '#1A8FBE',
+      }]
+    },
+    options: { ...chartDefaults, scales: {
+      x: { ticks:{color:'#B0C4B1'}, grid:{color:'rgba(42,74,48,.4)'} },
+      y: { min:65, max:100, ticks:{color:'#B0C4B1',callback:v=>v+'%'}, grid:{color:'rgba(42,74,48,.4)'} }
+    }}
+  });
+}
+
+// ── ANIMAÇÃO KPIs ─────────────────────────────────────────────────
+function animateKPIs() {
+  // Simula atualização live
+  setInterval(() => {
+    const el = document.getElementById('kpi-alertas');
+    const current = parseInt(el.textContent.replace('.',''));
+    const delta = Math.floor(Math.random() * 10) - 4;
+    const next = current + delta;
+    el.textContent = next.toLocaleString('pt-BR');
+  }, 8000);
+}
+animateKPIs();
+</script>
+</body>
+</html>
